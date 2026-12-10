@@ -1,0 +1,1093 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>ZENGGE燈控</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --background:#15161b;
+      --surface:#1e2027;
+      --control:#17191f;
+      --control-hover:#292c36;
+      --edge:#363944;
+      --field-edge:#737887;
+      --text:#f3f4f8;
+      --muted:#b6bac7;
+      --accent:#ddd7f7;
+      --accent-hover:#eee9ff;
+      --ink:#252039;
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--text); background:var(--background); font:1rem/1.5 system-ui,"Microsoft JhengHei",sans-serif; }
+    main { max-width:62rem; margin:auto; padding:clamp(1rem,4vw,2.5rem); }
+    header { margin-block-end:1.25rem; }
+    h1, h2, p { margin:0; }
+    h1 { font-size:clamp(1.75rem,4.5vw,2.5rem); line-height:1.18; font-weight:750; }
+    h2 { font-size:1.125rem; line-height:1.4; }
+    .muted { color:var(--muted); }
+    .layout { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:1rem; }
+    .panel { min-width:0; background:var(--surface); border:1px solid var(--edge); border-radius:.875rem; padding:clamp(1rem,2.5vw,1.25rem); }
+    .connection { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
+    #device-name { overflow-wrap:anywhere; }
+    #status { margin-top:.25rem; font-size:.9375rem; }
+    button {
+      min-height:2.75rem;
+      padding:.5rem .875rem;
+      border:1px solid var(--field-edge);
+      border-radius:.5rem;
+      background:var(--control);
+      color:var(--text);
+      font:inherit;
+      cursor:pointer;
+      transition:background-color .15s ease, border-color .15s ease;
+    }
+    button.primary { background:var(--accent); color:var(--ink); border-color:var(--accent); font-weight:700; }
+    button:disabled { background:var(--control); color:var(--muted); border-color:var(--edge); opacity:.68; cursor:default; }
+    button:not(:disabled):hover { background:var(--control-hover); border-color:var(--accent); }
+    button.primary:not(:disabled):hover { background:var(--accent-hover); }
+    button:not(:disabled):active { border-color:var(--text); }
+    :is(button, input, select, summary):focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+    .preview { display:grid; grid-template-rows:auto minmax(clamp(11rem,25vw,14rem),1fr) auto auto; gap:.75rem; }
+    .preview-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:.25rem .75rem; }
+    #color-code { color:var(--muted); font: .875rem ui-monospace,Consolas,monospace; }
+    .preview-meta { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
+    #color-hint { font-size:.875rem; }
+    #read-color { flex:none; margin-inline-start:auto; font-size:.875rem; }
+    .color-swatch {
+      appearance:none;
+      display:block;
+      width:100%;
+      height:100%;
+      min-height:0;
+      padding:0;
+      border:1px solid var(--field-edge);
+      border-radius:.625rem;
+      background:var(--control);
+      cursor:pointer;
+    }
+    .color-swatch::-webkit-color-swatch-wrapper { padding:0; }
+    .color-swatch::-webkit-color-swatch { border:0; border-radius:.5625rem; forced-color-adjust:none; }
+    .color-swatch::-moz-color-swatch { border:0; border-radius:.5625rem; forced-color-adjust:none; }
+    .color-swatch:hover { border-color:var(--accent); }
+    .recent { border-top:1px solid var(--edge); padding-top:.75rem; font-size:.875rem; }
+    #recent-title { font-weight:600; }
+    #recent-empty { margin-top:.25rem; }
+    .recent-colors { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.5rem; }
+    .recent-colors:empty { display:none; }
+    .recent-color { inline-size:2.75rem; padding:.3125rem; }
+    .recent-color::before { content:""; display:block; block-size:1.875rem; border-radius:.25rem; background:var(--swatch); forced-color-adjust:none; }
+    .recent-color[aria-current="true"]::before { outline:2px solid var(--accent); outline-offset:1px; }
+    .button-row { display:flex; flex-wrap:wrap; gap:.5rem; }
+    .power { margin-block:.75rem 1rem; }
+    .power button { flex:1; }
+    .field { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem; }
+    #level-text { font-variant-numeric:tabular-nums; }
+    input[type=range] { display:block; width:100%; margin:0 0 .625rem; min-height:2.75rem; accent-color:var(--accent); cursor:pointer; }
+    select, input[type=time], input[type=date] { min-height:2.75rem; max-width:100%; font:inherit; color:inherit; background:var(--control); border:1px solid var(--field-edge); border-radius:.5rem; padding:.4rem .55rem; }
+    :is(select, input):disabled { opacity:.55; }
+    #apply { width:100%; margin-top:.875rem; }
+    #feedback { min-height:1.5em; margin-top:.5rem; font-size:.875rem; }
+    .schedule { grid-column:1/-1; }
+    .schedule-header, .schedule-row { display:flex; align-items:center; justify-content:space-between; gap:.75rem; flex-wrap:wrap; }
+    .schedule-list { list-style:none; padding:0; margin:0; }
+    .schedule-row { border-top:1px solid var(--edge); margin-top:.65rem; padding-top:.65rem; }
+    .schedule-row strong { font-variant-numeric:tabular-nums; font-size:1.12rem; }
+    .schedule-form { border-top:1px solid var(--edge); margin-top:.85rem; padding-top:.75rem; }
+    .schedule-form label { display:inline-flex; flex-wrap:wrap; align-items:center; gap:.4rem; max-width:100%; }
+    .schedule-form fieldset { border:0; padding:0; margin:.75rem 0; min-width:0; }
+    .schedule-form input[type=checkbox] { accent-color:var(--accent); }
+    .weekday { display:flex; flex-wrap:wrap; gap:.25rem .65rem; }
+    .weekday label { min-height:2.75rem; padding-inline:.2rem; }
+    #schedule-status { min-height:1.55em; margin-top:.5rem; }
+    details { margin-top:1rem; }
+    summary { cursor:pointer; min-height:2.75rem; display:list-item; align-content:center; }
+    pre { white-space:pre-wrap; overflow-wrap:anywhere; color:var(--muted); margin:.35rem 0 .7rem; }
+    @media (max-width:42rem) { .layout { grid-template-columns:minmax(0,1fr); } }
+    @media (prefers-reduced-motion: reduce) { button { transition:none; } }
+  </style>
+</head>
+<body>
+<main>
+  <header><h1>ZENGGE燈控</h1></header>
+  <div class="layout">
+    <section class="panel connection" aria-labelledby="device-name">
+      <div><h2 id="device-name">尚未連線</h2><p class="muted" id="status" role="status">開啟燈具與藍牙，再搜尋裝置。</p></div>
+      <button id="connect" class="primary" type="button">搜尋燈具</button>
+    </section>
+    <section class="panel preview" aria-labelledby="preview-title">
+      <div class="preview-heading">
+        <h2 id="preview-title"><label for="color">顏色預覽</label></h2>
+        <code id="color-code">#A970FF</code>
+      </div>
+      <input id="color" class="color-swatch" type="color" value="#a970ff" aria-describedby="color-hint" title="點色塊選色">
+      <div class="preview-meta">
+        <p id="color-hint" class="muted" role="status">連線後讀取燈色</p>
+        <button id="read-color" type="button" title="用燈具目前的顏色與亮度更新預覽" disabled>同步燈色</button>
+      </div>
+      <div class="recent">
+        <p id="recent-title">最近用色</p>
+        <p id="recent-empty" class="muted">選過的顏色會留在這裡。</p>
+        <div id="recent-colors" class="recent-colors" role="group" aria-labelledby="recent-title"></div>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="control-title">
+      <h2 id="control-title">燈光控制</h2>
+      <div class="button-row power">
+        <button id="on" type="button" disabled>開燈</button><button id="off" type="button" disabled>關燈</button>
+      </div>
+      <div class="field"><label for="level">亮度</label><span id="level-text" aria-hidden="true">70%</span></div>
+      <input id="level" type="range" min="1" max="100" value="70">
+      <div class="field"><label for="color-order" class="muted">色序校正</label>
+        <select id="color-order" disabled>
+          <option value="RGB">RGB</option><option value="GRB">GRB（交換紅綠）</option>
+          <option value="RBG">RBG</option><option value="GBR">GBR</option>
+          <option value="BRG">BRG</option><option value="BGR">BGR</option>
+        </select>
+      </div>
+      <button id="apply" class="primary" type="button" disabled>套用顏色與亮度</button>
+      <p id="feedback" class="muted" role="status"></p>
+    </section>
+    <section class="panel schedule" aria-labelledby="schedule-title" id="schedule-panel">
+      <div class="schedule-header">
+        <h2 id="schedule-title">定時開關燈</h2>
+        <div class="button-row">
+          <button id="read-schedule" type="button" disabled>讀取排程</button>
+          <button id="add-schedule" type="button" disabled>新增排程</button>
+        </div>
+      </div>
+      <p id="schedule-status" class="muted" role="status">連線後可從相容燈具讀取排程。</p>
+      <ul id="schedule-list" class="schedule-list" aria-label="燈具排程"></ul>
+      <form id="schedule-form" class="schedule-form" hidden>
+        <div class="button-row">
+          <label for="schedule-time">時間 <input id="schedule-time" type="time" required></label>
+          <label for="schedule-action">動作 <select id="schedule-action"><option value="on">開燈</option><option value="off">關燈</option></select></label>
+          <label for="schedule-repeat">重複 <select id="schedule-repeat"><option value="weekly">每週</option><option value="once">只執行一次</option></select></label>
+        </div>
+        <fieldset id="schedule-weekly"><legend>執行星期</legend><div class="weekday" id="schedule-days"></div></fieldset>
+        <p id="schedule-date-row" hidden><label for="schedule-date">執行日期 <input id="schedule-date" type="date"></label></p>
+        <p><label for="schedule-enabled"><input id="schedule-enabled" type="checkbox" checked>啟用</label></p>
+        <div class="button-row">
+          <button id="save-schedule" class="primary" type="submit">存入燈具</button>
+          <button id="cancel-schedule" type="button">取消</button>
+        </div>
+      </form>
+    </section>
+  </div>
+  <details class="panel">
+    <summary>連線診斷</summary>
+    <pre id="diagnostics">連線後會顯示燈具名稱、型號與協定。</pre>
+    <button id="forget-device" type="button" hidden>忘記上次燈具</button>
+  </details>
+</main>
+<script>
+  "use strict";
+
+  // 遵循 lednetwf_ble 的公開封包規格。參考文件列於 README.md。
+  const uuid = id => `0000${id}-0000-1000-8000-00805f9b34fb`;
+  const serviceId = uuid("ffff");
+  const writeId = uuid("ff01");
+  const notifyId = uuid("ff02");
+  const prefixes = ["LEDnetWF", "LEDNETWF", "lednetwf", "IOTWF", "iotwf", "IOTB", "iotb"];
+  const checksum = bytes => bytes.reduce((sum, byte) => sum + byte, 0) & 0xff;
+  const withChecksum = bytes => [...bytes, checksum(bytes)];
+  const hex = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+  const fromHex = value => Uint8Array.from(value.match(/../g) || [], pair => parseInt(pair, 16));
+  const productHex = product => `0x${product.toString(16).toUpperCase().padStart(2, "0")}`;
+
+  // [RGB 格式, 3B 開關起始韌體版本]。未建立規格的產品只顯示診斷。
+  const classic = new Map([
+    [0x06, ["rgbw", 2]], [0x07, ["rgbcw", 8]], [0x08, ["rgb", 1]],
+    [0x0e, ["rgbcw", 8]], [0x1e, ["rgbcw", 8]], [0x29, ["rgbcw", 8]],
+    [0x33, ["rgbcw", 0]], [0x35, ["rgbcw", 0]], [0x3c, ["rgb", 1]],
+    [0x44, ["rgbw", Infinity]], [0x48, ["rgbw", 2]], [0x54, ["rgbw", Infinity]],
+    [0xa1, ["rgb", Infinity]], [0xa2, ["rgb46", Infinity]],
+    [0xa3, ["hsv", 0]], [0xa4, ["hsv", 1]], [0xa6, ["hsv", 1]],
+    [0xaa, ["hsv", 0]], [0xab, ["hsv", 0]], [0xac, ["hsv", 0]], [0xad, ["hsv", 0]]
+  ]);
+  const addressable = new Map([
+    [62, "v3"], [73, "curtain"], [194, "curtain"],
+    [121, "segment"], [170, "segment"], [173, "segment"],
+    [100, "e0"], [197, "e0"], [253, "e0"]
+  ]);
+
+  function profileFor(info, iot) {
+    if (iot) {
+      const family = info.format === 2 && addressable.get(info.product);
+      return family ? { family, cmd: family === "segment" ? 0x0b : 0x0a } : null;
+    }
+    const specs = classic.get(info.product);
+    if (!specs) return null;
+    const [family, powerMin] = specs;
+    if (family === "hsv" && info.ledVersion < powerMin) return null;
+    const colorOrder = "RGB";
+    return { family, modernPower: info.ledVersion >= powerMin, cmd: 0x0b, colorOrder };
+  }
+
+  function powerPayload(profile, on) {
+    const mode = on ? 0x23 : 0x24;
+    if (profile.family === "e0") return [0xe0, 1, 0, mode, ...Array(10).fill(0)];
+    if (["curtain", "v3"].includes(profile.family)) return [0x71, mode];
+    if (profile.modernPower || profile.family === "segment") {
+      return withChecksum([0x3b, mode, 0, 0, 0, 0, 0, 0, 0, 0x32, 0, 0]);
+    }
+    return withChecksum([0x71, mode, 0x0f]);
+  }
+
+  function toHSV(rgb, level) {
+    const [r, g, b] = rgb;
+    const max = Math.max(...rgb);
+    const delta = max - Math.min(...rgb);
+    let hue = 0;
+    if (delta) {
+      if (max === r) hue = (g - b) / delta;
+      else if (max === g) hue = 2 + (b - r) / delta;
+      else hue = 4 + (r - g) / delta;
+    }
+    return { hue: (hue * 60 + 360) % 360, saturation: max ? delta / max : 0, value: max * level / 255 };
+  }
+
+  function colorPayload(profile, rgb, level) {
+    rgb = Array.from(profile.colorOrder || "RGB", channel => rgb["RGB".indexOf(channel)]);
+    const scaled = rgb.map(channel => Math.round(channel * level / 100));
+    const { hue, saturation, value } = toHSV(rgb, level);
+    const hs = (Math.round(hue) % 360) * 128 + Math.round(saturation * 100);
+    const h = hs >> 8, s = hs & 0xff, v = Math.round(value);
+    switch (profile.family) {
+      case "rgb": return withChecksum([0x31, ...scaled, 0, 0, 0x0f]);
+      case "rgbw": return withChecksum([0x31, ...scaled, 0, 0xf0, 0x0f]);
+      case "rgbcw": return withChecksum([0x31, ...scaled, 0, 0, 0xf0, 0x0f]);
+      case "rgb46": return withChecksum([0x46, ...scaled, 0, 0]);
+      case "hsv": return withChecksum([0x3b, 0xa1, h, s, v, 0, 0, 0, 0, 0x14, 0, 0]);
+      case "v3": return [0xe0, 1, 0, 0xa1, h, s, v, 0, 0, 0, 0, 0x14, 0, 0];
+      case "e0": return [0xe0, 1, 0, 0xc1, h, s, v, 0, 0, 0, 0, 0x14, 0, 0];
+      case "curtain": {
+        const packed = (Math.floor(hue * 127 / 360) << 9) | (Math.floor(saturation * 15) << 5) | Math.floor(value * 31 / 100);
+        return [0xe2, 0x0b, packed >> 8, packed & 0xff];
+      }
+      case "segment": return [0xe1, 3, 0, 0x14, 0, 0, 20, ...Array.from({ length: 20 }, () => [0xa1, h, s, v]).flat()];
+      default: throw new Error("未找到此型號的顏色指令。");
+    }
+  }
+
+  function frame(payload, sequence, cmd, version, limit = 512) {
+    const lengthField = length => version ? [length >> 8, length & 0xff] : [length];
+    const header = (flags, fragment, length) => [flags, sequence, fragment >> 8, fragment & 0xff, ...lengthField(length)];
+    const total = [payload.length >> 8, payload.length & 0xff];
+    const firstHeaderSize = 8 + version;
+    if (payload.length + firstHeaderSize <= limit) {
+      return [Uint8Array.from([version, sequence, 0x80, 0, ...total, ...lengthField(payload.length + 1), cmd, ...payload])];
+    }
+    const flag = 0x40 | version;
+    let offset = limit - firstHeaderSize;
+    const frames = [Uint8Array.from([flag, sequence, 0, 0, ...total, ...lengthField(offset + 1), cmd, ...payload.slice(0, offset)])];
+    const chunkSize = limit - 5 - version;
+    for (let index = 1; offset < payload.length; index++, offset += chunkSize) {
+      const chunk = payload.slice(offset, offset + chunkSize);
+      const fragment = index | (offset + chunkSize >= payload.length ? 0x8000 : 0);
+      frames.push(Uint8Array.from([...header(flag, fragment, chunk.length), ...chunk]));
+    }
+    return frames;
+  }
+
+  function notificationReader(receive) {
+    let pending = null;
+    return bytes => {
+      if (bytes.length < 5) return;
+      const version = bytes[0] & 3;
+      if (version > 1 || (bytes[0] & 0x0c) === 8) return;
+      const fragment = bytes[2] * 256 + bytes[3];
+      const last = Boolean(fragment & 0x8000);
+      const index = fragment & 0x7fff;
+      if (index === 0) {
+        if (bytes.length < 8 + version) return;
+        pending = { version, seq: bytes[1], next: 1, length: bytes[4] * 256 + bytes[5], data: Array.from(bytes.slice(8 + version)) };
+      } else {
+        if (!pending || pending.seq !== bytes[1] || pending.version !== version || pending.next !== index) return;
+        pending.data.push(...bytes.slice(5 + version));
+        pending.next++;
+      }
+      if (pending.data.length > pending.length) { pending = null; return; }
+      if (!last) return;
+      let payload = pending.data;
+      const length = pending.length;
+      pending = null;
+      if (payload.length !== length) return;
+      if (payload[0] === 0x7b) {
+        try {
+          const { payload: encoded } = JSON.parse(new TextDecoder().decode(Uint8Array.from(payload)));
+          if (typeof encoded !== "string" || !/^(?:[\da-f]{2})+$/i.test(encoded)) return;
+          payload = fromHex(encoded);
+        } catch { return; }
+      }
+      receive({ payload, version });
+    };
+  }
+
+  function parseState({ payload, version }) {
+    if (payload[0] === 0x81 && payload.length === 14 && checksum(payload.slice(0, 13)) === payload[13]) {
+      const product = payload[1];
+      const [mode, submode] = payload.slice(3, 5);
+      const symphony = product >= 0xa1 && product <= 0xad;
+      // A1 回報 16 位元模式，其餘 Symphony 的第 11、12 位元組是燈珠數量。
+      const staticRGB = product === 0xa1 ? mode === 0 && submode === 0x61
+        : mode === 0x61 && (symphony ? [0xf0, 0x01, 0x0b].includes(submode) : payload[11] === 0);
+      const rgb = classic.has(product) && staticRGB && payload[9] === 0 ? payload.slice(6, 9) : null;
+      return { transport: version, format: 1, product, ledVersion: payload[10], on: payload[2] === 0x23, rgb };
+    }
+    if (payload.length >= 7 && payload[0] === 0xea && payload[1] === 0x81) {
+      return { transport: version, format: 2, product: payload[3] * 256 + payload[4], ledVersion: payload[5], on: payload[6] === 0x23 };
+    }
+  }
+
+  const weekdays = ["一", "二", "三", "四", "五", "六", "日"];
+  const colorOrders = ["RGB", "GRB", "RBG", "GBR", "BRG", "BGR"];
+  const stateRequests = { 1: [0x81, 0x8a, 0x8b, 0x96], 2: [0xea, 0x81, 0x8a, 0x8b] };
+  const emptySlot = [0x0f, ...Array(13).fill(0)];
+  const pad = number => String(number).padStart(2, "0");
+
+  function parseSchedule({ payload }) {
+    if (payload.length !== 88 || payload[1] !== 0x22 || checksum(payload.slice(0, -1)) !== payload[87]) return;
+    return Array.from({ length: 6 }, (_, index) => Array.from(payload.slice(2 + 14 * index, 16 + 14 * index)));
+  }
+
+  function parseClock({ payload }) {
+    if (payload.length !== 12 || payload[1] !== 0x11 || payload[2] !== 0x14 || checksum(payload.slice(0, -1)) !== payload[11]) return;
+    const [year, month, day, hour, minute, second] = payload.slice(3, 9);
+    if (!validDate(year, month, day) || hour > 23 || minute > 59 || second > 59) return;
+    return new Date(2000 + year, month - 1, day, hour, minute, second);
+  }
+
+  function validDate(year, month, day) {
+    const date = new Date(2000 + year, month - 1, day);
+    return date.getFullYear() === 2000 + year && date.getMonth() === month - 1 && date.getDate() === day;
+  }
+
+  function clockPayload(date, terminator = 0xf0) {
+    return withChecksum([0x10, 0x14, date.getFullYear() - 2000, date.getMonth() + 1, date.getDate(), date.getHours(), date.getMinutes(), date.getSeconds(), date.getDay() || 7, 0, terminator]);
+  }
+
+  function schedulePayload(slots) {
+    return withChecksum([0x21, ...slots.flat(), 0, 0xf0]);
+  }
+
+  function isEmptySlot(slot) {
+    return (slot[0] === 0 || slot[0] === 0x0f) && slot.slice(1, 13).every(byte => byte === 0) && (slot[13] === 0 || slot[13] === 0x0f);
+  }
+
+  function scheduleEntry(slot) {
+    const [enabled, year, month, day, hour, minute, second, days] = slot;
+    const once = year !== 0 || month !== 0 || day !== 0;
+    const validStart = once ? days === 0 && validDate(year, month, day) : days > 0 && (days & 1) === 0;
+    const simple = [0xf0, 0x0f].includes(enabled) && validStart && hour <= 23 && minute <= 59 && second === 0
+      && slot.slice(8, 13).every(byte => byte === 0) && [0xf0, 0x0f].includes(slot[13]);
+    return {
+      simple, enabled: enabled === 0xf0, once, days, on: slot[13] === 0xf0,
+      time: `${pad(hour)}:${pad(minute)}`, date: `${2000 + year}-${pad(month)}-${pad(day)}`
+    };
+  }
+
+  function equalSchedules(left, right) {
+    return left.every((slot, index) => slot.every((byte, offset) => byte === right[index][offset]));
+  }
+
+  function requestLamp() {
+    return navigator.bluetooth.requestDevice({
+      filters: prefixes.map(namePrefix => ({ namePrefix })), optionalServices: [serviceId]
+    });
+  }
+
+  async function waitForAdvertisement(device, signal) {
+    const watcher = new AbortController();
+    const watching = AbortSignal.any([signal, watcher.signal]);
+    try {
+      const seen = new Promise((resolve, reject) => {
+        watching.throwIfAborted();
+        device.addEventListener("advertisementreceived", resolve, { once: true, signal: watching });
+        watching.addEventListener("abort", () => reject(watching.reason), { once: true });
+      });
+      await Promise.all([seen, device.watchAdvertisements({ signal: watching })]);
+    } finally {
+      watcher.abort();
+    }
+  }
+
+  async function browserLink(device, disconnected, receive, signal) {
+    const lost = () => disconnected("藍牙已中斷。可重新搜尋燈具。");
+    const changed = event => {
+      const value = event.target.value;
+      receive(new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
+    };
+    let notify;
+    let closed = false;
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      signal?.removeEventListener("abort", close);
+      device.removeEventListener("gattserverdisconnected", lost);
+      notify?.removeEventListener("characteristicvaluechanged", changed);
+      device.gatt?.disconnect();
+    };
+    let write;
+    try {
+      signal?.throwIfAborted();
+      signal?.addEventListener("abort", close, { once: true });
+      device.addEventListener("gattserverdisconnected", lost, { once: true });
+      let server;
+      try {
+        server = await device.gatt.connect();
+      } catch (error) {
+        if (!signal || !device.watchAdvertisements || !["NetworkError", "NotFoundError"].includes(error.name)) throw error;
+        // 瀏覽器重啟後可能只有授權紀錄，收到這盞燈的廣播後才能建立連線。
+        await waitForAdvertisement(device, signal);
+        signal.throwIfAborted();
+        server = await device.gatt.connect();
+      }
+      signal?.throwIfAborted();
+      const service = await server.getPrimaryService(serviceId);
+      write = await service.getCharacteristic(writeId);
+      if (!write.properties.writeWithoutResponse && !write.properties.write) throw new Error("燈具沒有可寫入的控制通道。");
+      notify = await service.getCharacteristic(notifyId);
+      signal?.throwIfAborted();
+      notify.addEventListener("characteristicvaluechanged", changed);
+      await notify.startNotifications();
+      signal?.throwIfAborted();
+    } catch (error) {
+      close();
+      error.deviceName = device.name;
+      throw error;
+    }
+    return {
+      name: device.name, deviceId: device.id, limit: null, close,
+      write: bytes => write.properties.writeWithoutResponse ? write.writeValueWithoutResponse(bytes) : write.writeValueWithResponse(bytes)
+    };
+  }
+
+  const nativeCallbacks = new Map();
+  let nativeRequest = 0;
+  let nativeConnection;
+  function nativeCall(action, value = "") {
+    return new Promise((resolve, reject) => {
+      const id = ++nativeRequest;
+      nativeCallbacks.set(id, { resolve, reject });
+      window.AndroidBLE.request(id, action, value);
+    });
+  }
+  window.receiveNative = (id, result, error) => {
+    const callback = nativeCallbacks.get(id);
+    if (!callback) return;
+    nativeCallbacks.delete(id);
+    if (error) {
+      const failure = new Error(error);
+      failure.deviceName = result?.name;
+      callback.reject(failure);
+    } else callback.resolve(result);
+  };
+  window.notifyNative = value => nativeConnection?.receive(fromHex(value));
+  window.disconnectNative = message => nativeConnection?.disconnected(message);
+
+  async function androidLink(disconnected, receive) {
+    nativeConnection = { disconnected, receive };
+    const device = await nativeCall("connect");
+    return {
+      name: device.name, limit: device.limit,
+      close: () => { nativeConnection = null; void nativeCall("close"); },
+      write: bytes => nativeCall("write", hex(bytes))
+    };
+  }
+
+  const $ = id => document.getElementById(id);
+  let active;
+  let busy = false;
+  let lastStatus = "開啟燈具與藍牙，再搜尋裝置。";
+  let lastName = "";
+  let lastInfo;
+  let scheduleIndex = -1;
+  let hasColorDraft = false;
+  const historyKey = "ble-light-recent-colors";
+  const historyLimit = 6;
+  let recentColors = loadRecentColors();
+  const canConnect = Boolean(window.AndroidBLE || (window.isSecureContext && navigator.bluetooth));
+  const canReconnect = !window.AndroidBLE && window.isSecureContext && typeof navigator.bluetooth?.getDevices === "function";
+  const lastDeviceKey = "ble-light-last-device";
+  let lastDeviceId;
+  if (canReconnect) {
+    try { lastDeviceId = localStorage.getItem(lastDeviceKey); }
+    catch { /* 瀏覽器停用儲存時，仍可手動搜尋。 */ }
+  }
+
+  function render() {
+    const connected = Boolean(active?.link);
+    const reconnecting = Boolean(active?.reconnect);
+    $("connect").disabled = (busy && !reconnecting) || !canConnect;
+    $("connect").classList.toggle("primary", !connected && !reconnecting);
+    $("connect").textContent = reconnecting ? "取消連線" : connected ? "中斷連線" : "搜尋燈具";
+    $("device-name").textContent = active?.link?.name || (busy && active ? "搜尋或辨識燈具中" : "尚未連線");
+    $("status").textContent = lastStatus;
+    for (const id of ["on", "off", "apply"]) $(id).disabled = busy || !active?.profile;
+    $("read-color").disabled = busy || !active?.info;
+    $("color-order").disabled = busy || !active?.profile;
+    $("color-order").value = active?.profile?.colorOrder || "RGB";
+    $("read-schedule").disabled = busy || !active?.canSchedule;
+    $("add-schedule").disabled = busy || !active?.slots?.some(isEmptySlot);
+    for (const control of $("schedule-form").elements) control.disabled = busy;
+    for (const control of $("schedule-list").querySelectorAll("button")) control.disabled = busy;
+    $("forget-device").hidden = !lastDeviceId;
+    $("forget-device").disabled = busy;
+    $("diagnostics").textContent = [
+      `裝置名稱　${lastName || "尚未選取"}`,
+      `產品 ID　${lastInfo ? productHex(lastInfo.product) : "未知"}`,
+      `LED 韌體版本　${lastInfo?.ledVersion ?? "未知"}`,
+      `藍牙傳輸版本　${lastInfo?.transport ?? "未知"}`,
+      `控制協定　${active?.profile?.family ?? "未辨識"}`,
+      `目前狀態　${lastStatus}`,
+      ...(lastInfo ? [`最近一次燈具回報　${lastInfo.on ? "開燈" : "關燈"}`] : [])
+    ].join("\n");
+    preview();
+  }
+
+  async function send(session, payload, cmd, transport, packetLimit = null) {
+    const sequence = session.sequence++ & 0xff;
+    const limit = packetLimit ?? session.link.limit ?? 512;
+    try {
+      for (const packet of frame(payload, sequence, cmd, transport, limit)) await session.link.write(packet);
+    } catch (error) {
+      if (limit !== 512 || payload.length + 8 + transport <= 20 || active !== session) throw error;
+      const retrySequence = session.sequence++ & 0xff;
+      for (const packet of frame(payload, retrySequence, cmd, transport, 20)) await session.link.write(packet);
+    }
+  }
+
+  async function query(session, payload, version, parse, wait = 1300) {
+    let timer;
+    const response = new Promise(resolve => {
+      session.resolveQuery = notification => {
+        if (!notification) { resolve(); return; }
+        const result = parse(notification);
+        if (result !== undefined) resolve(result);
+      };
+      timer = setTimeout(resolve, wait);
+    });
+    try {
+      await send(session, payload, 0x0a, version);
+      return await response;
+    } finally {
+      clearTimeout(timer);
+      session.resolveQuery = null;
+    }
+  }
+
+  function disconnect(session, message) {
+    if (active !== session) return;
+    active = null;
+    session.reconnect?.abort();
+    session.resolveQuery?.();
+    session.link?.close();
+    lastStatus = message;
+    $("feedback").textContent = "";
+    $("schedule-status").textContent = "連線後可從相容燈具讀取排程。";
+    clearScheduleForm();
+    showScheduleTable();
+    busy = false;
+    render();
+  }
+
+  async function connectLamp(rememberedId) {
+    const session = { sequence: 1, reconnect: rememberedId ? new AbortController() : null };
+    active = session;
+    lastName = "";
+    lastInfo = null;
+    lastStatus = rememberedId ? "正在連線到上次的燈具…" : "從藍牙清單選擇你的燈具。";
+    busy = true;
+    render();
+    // 瀏覽器完全關閉後，Windows 可能要等十多秒才再次收到燈具廣播並讀完狀態。
+    const timeout = rememberedId ? setTimeout(() => {
+      disconnect(session, "自動連線逾時。請確認燈具已通電，再搜尋燈具。");
+    }, 20000) : undefined;
+    const receive = notificationReader(notification => {
+      if (active !== session) return;
+      session.resolveQuery?.(notification);
+      const info = parseState(notification);
+      if (info && info.product === session.info?.product && info.format === session.info.format) {
+        lastInfo = info;
+        session.colorState = info;
+        session.colorReadMessage = "";
+        render();
+      }
+    });
+    try {
+      const lost = message => disconnect(session, message);
+      let link;
+      if (window.AndroidBLE) {
+        link = await androidLink(lost, receive);
+      } else {
+        const device = rememberedId
+          ? (await navigator.bluetooth.getDevices()).find(item => item.id === rememberedId)
+          : await requestLamp();
+        if (active !== session) return;
+        if (!device) {
+          disconnect(session, "瀏覽器已無上次燈具的授權，請重新搜尋。");
+          return;
+        }
+        lastName = device.name || "";
+        link = await browserLink(device, lost, receive, session.reconnect?.signal);
+      }
+      if (active !== session) { link.close(); return; }
+      session.link = link;
+      lastName = link.name;
+      lastStatus = "藍牙已連線，正在查詢燈具型號。";
+      render();
+      const iot = /^IOTB/i.test(link.name);
+      const formats = iot ? [2] : [1, 2];
+      for (const version of [0, 1]) {
+        for (const format of formats) {
+          session.info = await query(session, stateRequests[format], version, notification => {
+            const info = parseState(notification);
+            if (info?.format === format) return info;
+          });
+          if (active !== session) return;
+          if (session.info) break;
+        }
+        if (session.info) break;
+      }
+      lastInfo = session.info;
+      session.colorState = session.info;
+      session.profile = session.info && profileFor(session.info, iot);
+      if (session.profile) {
+        try {
+          const saved = localStorage.getItem(`ble-light-order:${link.name}`);
+          if (colorOrders.includes(saved)) session.profile.colorOrder = saved;
+        } catch { /* 仍可在本次連線調整色序 */ }
+      }
+      session.canSchedule = !iot && session.info?.product === 0xa3;
+      $("schedule-status").textContent = session.canSchedule
+        ? "先讀取燈具現有排程。存入燈具時會用電腦時間校時。"
+        : "這個型號目前未開放排程讀寫。";
+      lastStatus = session.profile ? `已連線 · 型號 ${productHex(lastInfo.product)}` : "已連線，暫時無法辨識可用的控制協定。";
+      if (canReconnect && session.profile && link.deviceId) {
+        try {
+          localStorage.setItem(lastDeviceKey, link.deviceId);
+          lastDeviceId = link.deviceId;
+        } catch { /* 藍牙連線仍可使用。 */ }
+      }
+      session.reconnect = null;
+      busy = false;
+      render();
+    } catch (error) {
+      if (active !== session) return;
+      lastName ||= error.deviceName || "";
+      let message = `連線未完成。${error.message}`;
+      if (rememberedId) message = "暫時無法連到上次的燈具。可重新搜尋燈具。";
+      else if (error.name === "NotFoundError" && !lastName) {
+        message = "未選取燈具。確認燈具已通電，或先關閉原廠 App 再搜尋。";
+      }
+      disconnect(session, message);
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  $("connect").addEventListener("click", () => {
+    if (busy && !active?.reconnect) return;
+    if (active) {
+      disconnect(active, active.reconnect ? "已取消自動連線。" : "已中斷連線。");
+      return;
+    }
+    void connectLamp();
+  });
+
+  $("forget-device").addEventListener("click", () => {
+    try {
+      localStorage.removeItem(lastDeviceKey);
+      lastDeviceId = null;
+      lastStatus = "已忘記上次燈具。下次可自行搜尋。";
+    } catch {
+      lastStatus = "無法清除瀏覽器中的燈具紀錄。";
+    }
+    render();
+  });
+
+  async function readColor() {
+    const session = active;
+    if (busy || !session?.info) return;
+    const { format, transport, product } = session.info;
+    const color = $("color").value;
+    const level = $("level").value;
+    busy = true;
+    session.colorReadMessage = "正在讀取燈色…";
+    render();
+    try {
+      const state = await query(session, stateRequests[format], transport, notification => {
+        const info = parseState(notification);
+        if (info?.format === format && info.product === product) return info;
+      });
+      if (active !== session) return;
+      if (!state) throw new Error("燈具未回覆");
+      if (lampColor() && color === $("color").value && level === $("level").value) {
+        if (hasColorDraft) $("feedback").textContent = "";
+        hasColorDraft = false;
+      }
+    } catch {
+      if (active !== session) return;
+      session.colorState = null;
+      session.colorReadMessage = "未能讀取燈色，請再試一次。";
+    } finally {
+      if (active === session) { busy = false; render(); }
+    }
+  }
+
+  async function control(action) {
+    const session = active;
+    if (busy || !session?.profile) return;
+    const setting = action === "color";
+    const color = $("color").value;
+    const level = $("level").value;
+    const label = setting ? "顏色與亮度" : (action === "on" ? "開燈" : "關燈");
+    const payload = setting
+      ? colorPayload(session.profile, Array.from(fromHex(color.slice(1))), Number(level))
+      : powerPayload(session.profile, action === "on");
+    busy = true;
+    session.colorState = null;
+    session.colorReadMessage = "";
+    render();
+    $("feedback").textContent = `正在傳送${label}指令…`;
+    try {
+      await send(session, payload, session.profile.cmd, session.info.transport);
+      if (active === session) {
+        const adjusted = setting && (color !== $("color").value || level !== $("level").value);
+        if (setting) {
+          hasColorDraft = adjusted;
+          rememberColor(color);
+        }
+        $("feedback").textContent = adjusted ? "先前設定已送出，新設定待套用。" : `${label}指令已送出。`;
+      }
+    } catch (error) {
+      if (active === session) $("feedback").textContent = `傳送失敗。${error.message}`;
+    } finally {
+      if (active === session) { busy = false; render(); }
+    }
+  }
+
+  const dayInputs = weekdays.map((day, index) => {
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.value = 1 << (index + 1);
+    const label = document.createElement("label");
+    label.append(input, `週${day}`);
+    $("schedule-days").append(label);
+    return input;
+  });
+
+  function scheduleRepeatChanged() {
+    const once = $("schedule-repeat").value === "once";
+    $("schedule-weekly").hidden = once;
+    $("schedule-date-row").hidden = !once;
+    $("schedule-date").required = once;
+  }
+
+  function clearScheduleForm() {
+    scheduleIndex = -1;
+    $("schedule-form").hidden = true;
+  }
+
+  function showScheduleForm(index, slot) {
+    const entry = slot && scheduleEntry(slot);
+    scheduleIndex = index;
+    $("schedule-time").value = entry?.time || "";
+    $("schedule-action").value = !entry || entry.on ? "on" : "off";
+    $("schedule-enabled").checked = entry?.enabled ?? true;
+    $("schedule-repeat").value = entry?.once ? "once" : "weekly";
+    $("schedule-date").value = entry?.once ? entry.date : "";
+    for (const day of dayInputs) day.checked = !entry || Boolean(entry.days & Number(day.value));
+    scheduleRepeatChanged();
+    $("schedule-form").hidden = false;
+    $("schedule-time").focus();
+  }
+
+  function showScheduleTable() {
+    const list = $("schedule-list");
+    list.replaceChildren();
+    active?.slots?.forEach((slot, index) => {
+      if (isEmptySlot(slot)) return;
+      const entry = scheduleEntry(slot);
+      const item = document.createElement("li");
+      item.className = "schedule-row";
+      const content = document.createElement("div");
+      const time = document.createElement("strong");
+      time.textContent = `${entry.time}　${entry.simple ? (entry.on ? "開燈" : "關燈") : "現有進階排程"}`;
+      const description = document.createElement("p");
+      description.className = "muted";
+      const days = weekdays.filter((_, index) => entry.days & (1 << (index + 1)));
+      const repeat = entry.once ? entry.date : days.length === 7 ? "每天" : days.map(day => `週${day}`).join("、");
+      description.textContent = [repeat, entry.enabled ? "啟用" : "停用", entry.simple ? "" : "僅顯示"].filter(Boolean).join(" · ");
+      content.append(time, description);
+      item.append(content);
+      if (entry.simple) {
+        const actions = document.createElement("div");
+        actions.className = "button-row";
+        for (const [label, handler] of [["編輯", () => showScheduleForm(index, slot)], ["刪除", () => saveSchedule(index, emptySlot)]]) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = label;
+          button.setAttribute("aria-label", `${label}第 ${index + 1} 筆 ${entry.time} 排程`);
+          button.addEventListener("click", handler);
+          actions.append(button);
+        }
+        item.append(actions);
+      }
+      list.append(item);
+    });
+  }
+
+  async function readScheduleData(session, request, parse) {
+    for (const terminator of [session.scheduleTerminator ?? 0xf0, session.scheduleTerminator === 0x0f ? 0xf0 : 0x0f]) {
+      if (active !== session) return;
+      const result = await query(session, withChecksum([...request, terminator]), session.info.transport, parse, 2500);
+      if (result) {
+        session.scheduleTerminator = terminator;
+        return result;
+      }
+    }
+  }
+
+  async function readSchedule(session) {
+    const result = await readScheduleData(session, [0x22, 0x2a, 0x2b], parseSchedule);
+    if (!result) throw new Error("燈具沒有回傳可驗證的排程表。請重新連線後再試。");
+    return result;
+  }
+
+  async function scheduleOperation(message, work) {
+    const session = active;
+    if (busy || !session?.canSchedule) return;
+    busy = true;
+    $("schedule-status").textContent = message;
+    render();
+    try {
+      await work(session);
+    } catch (error) {
+      if (active === session) $("schedule-status").textContent = error.message;
+    } finally {
+      if (active === session) { busy = false; render(); }
+    }
+  }
+
+  async function saveSchedule(index, slot) {
+    await scheduleOperation("正在核對燈具排程…", async session => {
+      let current = await readSchedule(session);
+      if (active !== session) return;
+      checkScheduleSnapshot(session, current);
+      const deleting = isEmptySlot(slot);
+      if (!deleting) {
+        const terminator = session.scheduleTerminator;
+        let clock;
+        for (const candidate of [terminator, terminator === 0xf0 ? 0x0f : 0xf0]) {
+          if (active !== session) return;
+          await send(session, clockPayload(new Date(), candidate), 0x0b, session.info.transport);
+          clock = await readScheduleData(session, [0x11, 0x1a, 0x1b], parseClock);
+          if (clock && Math.abs(clock - new Date()) <= 7000) break;
+          clock = null;
+        }
+        if (!clock) throw new Error("無法確認燈具已完成校時。這筆排程尚未寫入。");
+        current = await readSchedule(session);
+      }
+      if (active !== session) return;
+      checkScheduleSnapshot(session, current);
+      const intended = current.map((old, position) => position === index ? slot : old);
+      $("schedule-status").textContent = "正在寫入並讀回排程…";
+      let readback;
+      try {
+        const payload = schedulePayload(intended);
+        await send(session, payload, 0x0b, session.info.transport);
+        readback = await readSchedule(session);
+        if (active === session && !equalSchedules(intended, readback) && equalSchedules(current, readback)) {
+          await send(session, payload, 0x0b, session.info.transport, 20);
+          readback = await readSchedule(session);
+        }
+      } catch (error) {
+        if (active !== session) return;
+        session.slots = null;
+        clearScheduleForm();
+        showScheduleTable();
+        throw new Error(`請重新讀取燈具排程確認結果。${error.message}`);
+      }
+      if (active !== session) return;
+      session.slots = readback;
+      clearScheduleForm();
+      showScheduleTable();
+      if (!equalSchedules(intended, readback)) throw new Error("燈具讀回的排程與預期不同，請依目前清單核對。");
+      $("schedule-status").textContent = deleting ? "燈具已確認刪除。" : "燈具已確認儲存。關閉網頁後仍按排程執行。";
+    });
+  }
+
+  function checkScheduleSnapshot(session, current) {
+    if (session.slots && equalSchedules(current, session.slots)) return;
+    session.slots = current;
+    clearScheduleForm();
+    showScheduleTable();
+    throw new Error("燈具排程已更新。清單已重新讀取，請再選擇要修改的項目。");
+  }
+
+  $("color-order").addEventListener("change", () => {
+    if (busy || !active?.profile) return;
+    active.profile.colorOrder = $("color-order").value;
+    try {
+      localStorage.setItem(`ble-light-order:${active.link.name}`, active.profile.colorOrder);
+      $("feedback").textContent = "已記住此燈具的色序。按「套用顏色與亮度」即可測試。";
+    } catch {
+      $("feedback").textContent = "本次連線的色序已調整。按「套用顏色與亮度」即可測試。";
+    }
+    preview();
+  });
+  $("read-schedule").addEventListener("click", () => scheduleOperation("正在讀取燈具排程…", async session => {
+    const slots = await readSchedule(session);
+    if (active !== session) return;
+    session.slots = slots;
+    clearScheduleForm();
+    showScheduleTable();
+    const count = slots.filter(slot => !isEmptySlot(slot)).length;
+    $("schedule-status").textContent = `燈具已使用 ${count} / ${slots.length} 筆排程。`;
+  }));
+  $("add-schedule").addEventListener("click", () => {
+    const index = active?.slots?.findIndex(isEmptySlot) ?? -1;
+    if (!busy && index >= 0) showScheduleForm(index);
+  });
+  $("schedule-repeat").addEventListener("change", scheduleRepeatChanged);
+  $("cancel-schedule").addEventListener("click", clearScheduleForm);
+  $("schedule-form").addEventListener("submit", event => {
+    event.preventDefault();
+    if (busy || scheduleIndex < 0) return;
+    const [hour, minute] = $("schedule-time").value.split(":").map(Number);
+    const once = $("schedule-repeat").value === "once";
+    const enabled = $("schedule-enabled").checked;
+    const date = once ? $("schedule-date").value.split("-").map(Number) : [2000, 0, 0];
+    const [year, month, day] = date;
+    const days = once ? 0 : dayInputs.reduce((mask, input) => mask | (input.checked ? Number(input.value) : 0), 0);
+    if (once && (year < 2000 || year > 2099 || !validDate(year - 2000, month, day)
+      || enabled && new Date(year, month - 1, day, hour, minute) <= new Date())) {
+      $("schedule-status").textContent = "請為單次排程選擇有效日期。啟用的排程須設定在未來。";
+      $("schedule-date").focus();
+      return;
+    }
+    if (!once && !days) {
+      $("schedule-status").textContent = "每週排程至少要選一天。";
+      dayInputs[0].focus();
+      return;
+    }
+    const slot = [enabled ? 0xf0 : 0x0f, year - 2000, month, day, hour, minute, 0, days, 0, 0, 0, 0, 0, $("schedule-action").value === "on" ? 0xf0 : 0x0f];
+    void saveSchedule(scheduleIndex, slot);
+  });
+
+  function lampColor() {
+    const { colorState, profile } = active || {};
+    if (!colorState?.rgb || !profile) return;
+    const order = profile.colorOrder || "RGB";
+    const rgb = Array.from("RGB", channel => colorState.rgb[order.indexOf(channel)]);
+    // 回報的 RGB 已乘上亮度。預覽還原色相，亮度另外顯示，避免再次套用時重複調暗。
+    const intensity = Math.max(...rgb);
+    const fullRGB = intensity ? rgb.map(channel => Math.round(channel * 255 / intensity)) : rgb;
+    return { color: `#${hex(fullRGB)}`, level: Math.round(intensity * 100 / 255) };
+  }
+
+  function previewHint(lamp) {
+    if (!active?.link) return "連線後讀取燈色";
+    if (active.colorReadMessage) return active.colorReadMessage;
+    if (lamp) {
+      if (hasColorDraft) return `${active.colorState.on ? "燈具" : "關燈中"} ${lamp.color.toUpperCase()} · ${lamp.level}%`;
+      return active.colorState.on ? "燈具回報的顏色" : "關燈中 · 顯示燈具設定";
+    }
+    if (active.colorState) return "燈具未回報可辨識的固定燈色";
+    if (active.info) return "可同步確認目前燈色";
+    return busy ? "連線時讀取燈色" : "尚無燈色回報";
+  }
+
+  function preview() {
+    const lamp = lampColor();
+    if (lamp && !hasColorDraft && !busy) {
+      $("color").value = lamp.color;
+      $("level").value = Math.max(Number($("level").min), lamp.level);
+    }
+    const color = $("color").value;
+    const level = `${$("level").value}%`;
+    $("level-text").textContent = level;
+    $("level").setAttribute("aria-valuetext", level);
+    $("color-code").textContent = color.toUpperCase();
+    const hint = `${hasColorDraft ? "待套用 · " : ""}${previewHint(lamp)}`;
+    if ($("color-hint").textContent !== hint) $("color-hint").textContent = hint;
+    for (const button of $("recent-colors").children) {
+      button.setAttribute("aria-current", String(button.value === color));
+    }
+  }
+
+  function editPreview() {
+    hasColorDraft = true;
+    preview();
+    if (active?.profile && !busy && $("feedback").textContent !== "有變更待套用。") {
+      $("feedback").textContent = "有變更待套用。";
+    }
+  }
+
+  function loadRecentColors() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(historyKey));
+      if (Array.isArray(saved)) {
+        const valid = saved.filter(color => typeof color === "string" && /^#[\da-f]{6}$/i.test(color));
+        return Array.from(new Set(valid.map(color => color.toLowerCase()))).slice(0, historyLimit);
+      }
+    } catch { /* 無法使用瀏覽器儲存時，仍可保留本次頁面的色票。 */ }
+    return [];
+  }
+
+  function renderRecentColors() {
+    $("recent-empty").hidden = recentColors.length > 0;
+    const buttons = recentColors.map(color => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "recent-color";
+      button.value = color;
+      button.title = color.toUpperCase();
+      button.setAttribute("aria-label", `選用 ${button.title}`);
+      button.style.setProperty("--swatch", color);
+      button.addEventListener("click", () => {
+        if ($("color").value === color) return;
+        $("color").value = color;
+        editPreview();
+      });
+      return button;
+    });
+    $("recent-colors").replaceChildren(...buttons);
+  }
+
+  function rememberColor(color) {
+    if (recentColors[0] === color) return;
+    recentColors = [color, ...recentColors.filter(saved => saved !== color)].slice(0, historyLimit);
+    try { localStorage.setItem(historyKey, JSON.stringify(recentColors)); }
+    catch { /* 本次頁面仍可使用最近用色。 */ }
+    renderRecentColors();
+  }
+
+  $("on").addEventListener("click", () => control("on"));
+  $("off").addEventListener("click", () => control("off"));
+  $("apply").addEventListener("click", () => control("color"));
+  $("read-color").addEventListener("click", readColor);
+  $("color").addEventListener("input", editPreview);
+  $("color").addEventListener("change", () => {
+    rememberColor($("color").value);
+    editPreview();
+  });
+  $("level").addEventListener("input", editPreview);
+  window.addEventListener("pagehide", () => {
+    if (active && !window.AndroidBLE) disconnect(active, "已中斷連線。");
+  });
+  window.addEventListener("pageshow", event => {
+    if (event.persisted && lastDeviceId && !active) void connectLamp(lastDeviceId);
+  });
+  if (!canConnect) lastStatus = "請在支援 Web Bluetooth 的 Chrome 或 Edge 開啟此頁面。";
+  renderRecentColors();
+  render();
+  if (lastDeviceId) void connectLamp(lastDeviceId);
+</script>
+</body>
+</html>
